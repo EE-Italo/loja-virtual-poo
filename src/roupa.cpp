@@ -10,11 +10,9 @@ Roupa::Roupa(std::string nomeRoupa, double valor, std::string tamanho, double de
     if (desconto < 0.0 || desconto >= 1.0) {
         throw std::invalid_argument("desconto deve estar em [0, 1)");
     }
-    ++vivos_;
-    ++criados_;
 }
 
-Roupa::~Roupa() { --vivos_; }
+Roupa::~Roupa() = default;
 
 double Roupa::preco() const { return precoBase() * (1.0 - desconto_); }
 

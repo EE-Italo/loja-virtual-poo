@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "loja/carrinho.hpp"
+#include "loja/contador_de_instancias.hpp"
 #include "loja/personalizavel.hpp"
 #include "loja/produto.hpp"
 #include "loja/roupa.hpp"
@@ -67,5 +68,23 @@ static_assert(!std::is_convertible_v<loja::Carrinho*, std::vector<const loja::Pr
               "Carrinho* NAO pode converter para vector*: a heranca e privada");
 static_assert(!std::is_convertible_v<loja::Carrinho&, std::vector<const loja::Produto*>&>,
               "Carrinho& NAO pode virar vector&: ninguem de fora mexe nos itens direto");
+
+// ---------------- Unidade III ----------------
+
+// T4 — cada concreta conta a si mesma (CRTP com o próprio tipo)...
+static_assert(std::is_base_of_v<loja::ContadorDeInstancias<loja::Roupa>, loja::Roupa>,
+              "Roupa deve derivar de ContadorDeInstancias<Roupa>, com o proprio tipo");
+static_assert(std::is_base_of_v<loja::ContadorDeInstancias<loja::Uniforme>, loja::Uniforme>,
+              "Uniforme deve derivar de ContadorDeInstancias<Uniforme>, com o proprio tipo");
+static_assert(std::is_base_of_v<loja::ContadorDeInstancias<loja::ValePresente>, loja::ValePresente>,
+              "ValePresente deve derivar de ContadorDeInstancias<ValePresente>, com o proprio tipo");
+// ...e nenhuma usa o contador da base, que compilaria em silêncio e mentiria
+static_assert(!std::is_base_of_v<loja::ContadorDeInstancias<loja::Produto>, loja::Roupa> &&
+              !std::is_base_of_v<loja::ContadorDeInstancias<loja::Produto>, loja::Uniforme> &&
+              !std::is_base_of_v<loja::ContadorDeInstancias<loja::Produto>, loja::ValePresente>,
+              "CRTP errado: ContadorDeInstancias<Produto> faria as concretas dividirem um contador");
+// a base do CRTP não é polimórfica: não paga vtable nem destrutor virtual
+static_assert(!std::is_polymorphic_v<loja::ContadorDeInstancias<loja::Roupa>>,
+              "ContadorDeInstancias nao pode ter funcao virtual: ninguem o usa por ponteiro");
 
 #endif

@@ -6,11 +6,9 @@ namespace loja {
 
 Uniforme::Uniforme(std::string nomeUniforme, double valor)
     : Produto(std::move(nomeUniforme), valor) {
-    ++vivos_;
-    ++criados_;
 }
 
-Uniforme::~Uniforme() { --vivos_; }
+Uniforme::~Uniforme() = default;
 
 double Uniforme::preco() const { return precoBase() + custoPersonalizacao(); }
 

@@ -6,11 +6,9 @@ namespace loja {
 
 ValePresente::ValePresente(std::string nomeVale, double valorNominal, std::string emailDestino)
     : Produto(std::move(nomeVale), valorNominal), email_(std::move(emailDestino)) {
-    ++vivos_;
-    ++criados_;
 }
 
-ValePresente::~ValePresente() { --vivos_; }
+ValePresente::~ValePresente() = default;
 
 double ValePresente::preco() const { return precoBase(); }   // paga-se o valor nominal
 
