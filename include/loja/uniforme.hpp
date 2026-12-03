@@ -1,6 +1,7 @@
 #ifndef LOJA_UNIFORME_HPP
 #define LOJA_UNIFORME_HPP
 
+#include <optional>
 #include <string>
 
 #include "loja/contador_de_instancias.hpp"
@@ -25,8 +26,12 @@ public:
     void personalizar(const std::string& texto) override;
     double custoPersonalizacao() const override;
 
+    // E2 · a farda pode não ter bordado: isso é resposta, não erro.
+    // Quem pergunta segue em frente com ou sem o texto (farda lisa).
+    const std::optional<std::string>& bordado() const { return bordado_; }
+
 private:
-    std::string bordado_;
+    std::optional<std::string> bordado_;   // nullopt = farda lisa
 
     static constexpr double taxaBordado = 8.00;          // por peça
     static constexpr double custoPorCaractere = 0.50;
