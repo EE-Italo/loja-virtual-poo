@@ -3,6 +3,10 @@
 
 #include <iosfwd>
 #include <string>
+#include <string_view>
+#include <variant>
+
+#include "loja/motivo_cupom.hpp"
 
 namespace loja {
 
@@ -21,6 +25,16 @@ private:
 };
 
 std::ostream& operator<<(std::ostream& os, const Cupom& c);
+
+// E3/E4 · o par de promessas sobre a MESMA validação do código digitado.
+
+// Promete RESPONDER se o código serve: ou o Cupom, ou o motivo da recusa.
+// A tela de checkout usa o motivo para escolher a mensagem ao cliente.
+std::variant<Cupom, MotivoCupom> interpretar_cupom(std::string_view codigo);
+
+// Promete DEVOLVER um Cupom. Reaproveita interpretar_cupom (valida uma vez só)
+// e, se não pode cumprir, lança CupomRecusado com o motivo.
+Cupom exigir_cupom(std::string_view codigo);
 
 }  // namespace loja
 
