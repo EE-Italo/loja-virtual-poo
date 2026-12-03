@@ -19,6 +19,9 @@ add_library(loja
     src/uniforme.cpp
     src/vale_presente.cpp
     src/cupom.cpp
+    src/motivo_cupom.cpp
+    src/erros.cpp
+    src/acervo.cpp
 )
 target_include_directories(loja PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_options(loja PRIVATE ${PORTAO})
