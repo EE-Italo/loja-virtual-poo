@@ -51,3 +51,154 @@ junto com o produto que os contém.
   `carrinho += produto` coloca o produto *neste* carrinho. Como é da família `=`,
   devolve `Carrinho&` (o próprio `*this`), igual ao `+=` embutido, o que permite
   `(carrinho += a) += b`.
+
+---
+
+# Unidade III
+
+## 5. Por que a sua classe virou um template?
+
+Porque o pedido soma duas coisas: os produtos do carrinho e os cupons de
+desconto. Na Unidade II o `Carrinho` só sabia guardar `const Produto*`. Para os
+cupons eu teria escrito uma segunda classe `ListaDeCupons` igual, com os mesmos
+`using` da herança privada, o mesmo `+=`, o mesmo `operator<<` e a mesma soma,
+trocando só `item->preco()` por `item.valor()`. Uma lista de brindes ou de
+vales seria a terceira cópia. Agora existe uma `Lista<T>`, e `Carrinho` e
+`ListaDeCupons` são apelidos dela. Pelo mesmo motivo o contador de instâncias,
+que estava escrito à mão três vezes (`Roupa`, `Uniforme` e `ValePresente`),
+virou o CRTP `ContadorDeInstancias<T>`.
+
+## 6. Qual a razão de domínio de cada restrição?
+
+- **Ponteiro só para `Produto`**: a lista por ponteiro é o carrinho, e o
+  carrinho aponta para itens do acervo. Uma `Lista<const std::string*>`
+  compilaria até a hora de somar e quebraria lá dentro, porque uma string não
+  tem preço.
+- **Ponteiro só para `const`**: com `Lista<Produto*>` o carrinho de um cliente
+  poderia chamar `personalizar()` na farda do acervo e mudar o bordado e o
+  preço que todos os outros clientes veem. Quem está comprando só observa a
+  loja.
+- **Por valor, só tipos copiáveis**: cupom é valor, e copiar um cupom não muda
+  nada. Uma `Lista<Roupa>` copiaria a peça, o que seria vender a mesma camiseta
+  duas vezes. A frase do `static_assert` diz isso antes que o erro venha de
+  dentro do `std::vector`.
+
+## 7. Por que cada operação de erro tem a forma que tem?
+
+- **`optional`, em `Uniforme::bordado()`**: farda sem bordado é uma farda lisa,
+  não um defeito. Quem pergunta segue de qualquer jeito: sem bordado, a entrega
+  é imediata e não há custo de personalização. Não precisa de motivo nenhum.
+- **`variant<Cupom, MotivoCupom>`, em `interpretar_cupom`**: o cliente digitou
+  um código e a tela de checkout precisa escolher o que dizer a ele. "Falta o
+  traço" pede para redigitar, "campanha desconhecida" pede outro cupom, "fora do
+  limite" explica o teto. Sem o motivo, a tela não sabe qual caminho seguir.
+- **Exceção, em `exigir_cupom` e `exigir_produto`**: quem chama prometeu
+  continuar com um cupom ou um produto na mão, por exemplo ao fechar um pedido
+  já revisado. Se não há o que devolver, não há caminho local a escolher: a
+  pilha desenrola até quem cancela o fechamento. `CupomRecusado` é falha de
+  conteúdo (o código existe e não serve) e `ProdutoIndisponivel` é falha de
+  acesso (o código pedido não está no acervo). A mesma entrada `FARDA-80` dá
+  "recusado" numa função e exceção na outra, porque as duas assinaturas
+  prometem coisas diferentes.
+
+## 8. Por que a base do CRTP não é virtual, e por que o construtor é protegido?
+
+Porque `ContadorDeInstancias<Roupa>` não é um tipo de produto nem uma
+interface. Ninguém guarda um ponteiro para ele nem o destrói por esse ponteiro.
+Ele é só a contabilidade de uma classe. Um destrutor virtual colocaria um
+ponteiro de vtable em cada roupa, uniforme e vale, por um uso que nunca
+acontece. O construtor é protegido porque um contador sozinho não conta
+ninguém, e o destrutor protegido impede o `delete` pela base, que sem destrutor
+virtual seria comportamento indefinido. A proteção é o que torna seguro não ser
+virtual. O `contrato.hpp` também barra o erro silencioso de escrever
+`ContadorDeInstancias<Produto>` nas concretas.
+
+## O que o compilador disse
+
+Mensagens copiadas do terminal (GCC 13.3, `cmake --build build`). Cada quebra
+foi feita, compilada e desfeita. Nenhuma está no código da tag v2.0. Os caminhos
+foram encurtados para relativos ao projeto.
+
+### Quebra 1: instanciar `Lista` com um T proibido
+
+Acrescentei `loja::Lista<loja::Produto*> errada;` no `main`. Disparou o segundo
+`static_assert`, o do **ponteiro para const**:
+
+```
+In file included from include/loja/contrato.hpp:10,
+                 from src/main.cpp:7:
+include/loja/lista.hpp: In instantiation of 'class loja::Lista<loja::Produto*>':
+src/main.cpp:111:37:   required from here
+include/loja/lista.hpp:26:41: error: static assertion failed: Lista<T*>: o ponteiro tem de ser para const -- a lista so observa o acervo; quem esta comprando nao pode mudar o preco nem o bordado de um produto da loja
+   26 |     static_assert(!std::is_pointer_v<T> || std::is_const_v<std::remove_pointer_t<T>>,
+      |                   ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+include/loja/lista.hpp:26:41: note: '((!(bool)std::is_pointer_v<loja::Produto*>) || ((bool)std::is_const_v<loja::Produto>))' evaluates to false
+```
+
+### Quebra 2: trocar `if constexpr` por `if` comum
+
+Troquei os dois `if constexpr` de `lista.hpp`, em `soma()` e no `operator<<`.
+Foram três erros. Para `T = const Produto*`, deixou de valer o ramo de valor
+(`item.valor()`). Para `T = Cupom`, deixaram de valer os ramos de ponteiro
+(`item->preco()` e `*item`):
+
+```
+In file included from include/loja/contrato.hpp:10,
+                 from src/main.cpp:7:
+include/loja/lista.hpp: In instantiation of 'double loja::Lista<T>::soma() const [with T = const loja::Produto*]':
+src/main.cpp:88:72:   required from here
+include/loja/lista.hpp:57:31: error: request for member 'valor' in 'item', which is of pointer type 'const loja::Produto* const' (maybe you meant to use '->' ?)
+   57 |                 total += item.valor();    // cupom: valor do desconto
+      |                          ~~~~~^~~~~
+include/loja/lista.hpp: In instantiation of 'std::ostream& loja::operator<<(std::ostream&, const Lista<T>&) [with T = Cupom; std::ostream = std::basic_ostream<char>]':
+src/main.cpp:116:74:   required from here
+include/loja/lista.hpp:73:19: error: no match for 'operator*' (operand type is 'const loja::Cupom')
+   73 |             os << *item;
+      |                   ^~~~~
+include/loja/lista.hpp: In instantiation of 'double loja::Lista<T>::soma() const [with T = loja::Cupom]':
+src/main.cpp:118:53:   required from here
+include/loja/lista.hpp:55:26: error: base operand of '->' has non-pointer type 'const loja::Cupom'
+   55 |                 total += item->preco();   // produto: preço polimórfico (virtual)
+      |                          ^~~~
+```
+
+Só três erros, e não quatro: no `operator<<` com `T = const Produto*`, o ramo
+`os << item` compila, porque imprimir um ponteiro é legal (sairia o endereço).
+Com `if` comum ele nunca executaria, mas é um lembrete de que compilar não é
+estar certo.
+
+### Quebra 3: um motivo novo sem tratamento no `switch`
+
+Acrescentei `CampanhaEncerrada` ao `enum class MotivoCupom` e não o tratei em
+`descrever`:
+
+```
+src/motivo_cupom.cpp: In function 'std::string_view loja::descrever(MotivoCupom)':
+src/motivo_cupom.cpp:8:12: error: enumeration value 'CampanhaEncerrada' not handled in switch [-Werror=switch]
+    8 |     switch (motivo) {
+      |            ^
+cc1plus: all warnings being treated as errors
+```
+
+## Uso de assistente de IA na Unidade III
+
+**Assistente:** Claude (Anthropic), modelo Claude Opus 5.5, pelo app Claude.
+
+**Para quê:** a partir deste enunciado e do repositório da Unidade II, propôs
+onde cada requisito cabe no domínio, escreveu o código, executou as três
+quebras e redigiu um rascunho destas respostas, que eu revisei.
+
+**O que conferi das armadilhas que o enunciado aponta:** não há `concepts`
+(o projeto continua em C++17). A definição da `Lista<T>` está inteira no
+cabeçalho, sem `.cpp`. O `std::visit` do `main` usa um visitante com uma
+sobrecarga para cada alternativa do `variant` (`Cupom` e `MotivoCupom`).
+
+**O que ele errou:**
+- Deixou o construtor de `Cupom` público. Com isso dava para criar
+  `Cupom("NATAL", 999)` sem passar por `interpretar_cupom`, e a seção 4 do
+  `main` fazia exatamente isso. Corrigido: o construtor ficou privado, com
+  `interpretar_cupom` como `friend`, e o `main` passou a criar os cupons por
+  `exigir_cupom`.
+- Ao trocar os contadores manuais pelo CRTP com um script, deixou linhas em
+  branco soltas e as bases do `Uniforme` desalinhadas. Era só forma, e foi
+  corrigido antes do commit.
