@@ -10,16 +10,22 @@
 
 namespace loja {
 
+class Cupom;
+std::variant<Cupom, MotivoCupom> interpretar_cupom(std::string_view codigo);
+
 // Cupom de desconto já validado: campanha + valor em reais abatido do pedido.
 // É um valor (copiável), não um produto: dois cupons iguais são o mesmo cupom.
+// O construtor é privado: o único jeito de nascer um Cupom é passar pela
+// validação de interpretar_cupom (ou de exigir_cupom, que a reaproveita).
 class Cupom {
 public:
-    Cupom(std::string campanha, double valor);
-
     const std::string& campanha() const { return campanha_; }
     double valor() const { return valor_; }
 
 private:
+    Cupom(std::string campanha, double valor);
+    friend std::variant<Cupom, MotivoCupom> interpretar_cupom(std::string_view codigo);
+
     std::string campanha_;
     double valor_;
 };

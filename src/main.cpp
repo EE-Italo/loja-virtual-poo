@@ -109,8 +109,8 @@ int main() {
         carrinho += &jaleco;
 
         loja::ListaDeCupons cupons;         // = Lista<Cupom>
-        cupons += loja::Cupom("BOASVINDAS", 10.0);
-        cupons += loja::Cupom("FARDA", 15.0);
+        cupons += loja::exigir_cupom("BOASVINDAS-10");   // cupom só nasce validado
+        cupons += loja::exigir_cupom("FARDA-15");
 
         std::cout << "  Lista<const Produto*> (soma pelo preco() virtual):\n" << carrinho;
         std::cout << "  Lista<Cupom> (soma pelo valor() do cupom):\n" << cupons;
