@@ -5,7 +5,7 @@
 
 #include "loja/contrato.hpp"   // R14: se uma afirmação falhar, nada compila
 
-#include "loja/carrinho.hpp"
+#include "loja/lista.hpp"
 #include "loja/produto.hpp"
 #include "loja/roupa.hpp"
 #include "loja/uniforme.hpp"
@@ -60,10 +60,14 @@ int main() {
         // ---------------------------------------------------------------
         std::cout << "\n=== 2. os operadores ===\n";
 
-        loja::Carrinho carrinho(20.00);   // declarado depois do acervo: morre antes dele
-        (carrinho += *acervo[0]) += *acervo[1];   // += devolve Carrinho&, então encadeia
-        carrinho += *acervo[2];
-        std::cout << carrinho;               // operator<< livre do Carrinho
+        loja::Carrinho carrinho;   // declarado depois do acervo: morre antes dele
+        (carrinho += acervo[0].get()) += acervo[1].get();   // += devolve Lista&, encadeia
+        carrinho += acervo[2].get();
+        std::cout << "  carrinho com " << carrinho.size() << " item(ns):\n"
+                  << carrinho;   // operator<< livre da Lista
+        const double frete = 20.00;
+        std::cout << "    frete: " << loja::formatarReais(frete) << '\n'
+                  << "    total: " << loja::formatarReais(carrinho.soma() + frete) << '\n';
 
         // ---------------------------------------------------------------
         std::cout << "\n=== 3. os contadores ===\n";

@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "loja/carrinho.hpp"
+#include "loja/lista.hpp"
 #include "loja/contador_de_instancias.hpp"
 #include "loja/personalizavel.hpp"
 #include "loja/produto.hpp"

@@ -18,7 +18,7 @@ add_library(loja
     src/roupa.cpp
     src/uniforme.cpp
     src/vale_presente.cpp
-    src/carrinho.cpp
+    src/cupom.cpp
 )
 target_include_directories(loja PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_options(loja PRIVATE ${PORTAO})
