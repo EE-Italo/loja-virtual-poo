@@ -96,7 +96,7 @@ static_assert(std::is_abstract_v<loja::PainelDoPedido> &&
                   std::has_virtual_destructor_v<loja::PainelDoPedido>,
               "PainelDoPedido deve ser interface: abstrata e com destrutor virtual");
 static_assert(sizeof(loja::PainelDoPedido) == sizeof(void*),
-              "PainelDoPedido nao pode ter dado: so a vtable (heranca multipla segura com QWidget)");
+              "PainelDoPedido nao pode ter dado: so a vtable (heranca multipla segura com a janela)");
 
 // um pedido em andamento é um só no caixa: não se copia
 static_assert(!std::is_copy_constructible_v<loja::Pedido> && !std::is_copy_assignable_v<loja::Pedido>,

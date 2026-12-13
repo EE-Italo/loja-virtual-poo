@@ -202,3 +202,199 @@ sobrecarga para cada alternativa do `variant` (`Cupom` e `MotivoCupom`).
 - Ao trocar os contadores manuais pelo CRTP com um script, deixou linhas em
   branco soltas e as bases do `Uniforme` desalinhadas. Era só forma, e foi
   corrigido antes do commit.
+
+---
+
+# Unidade III — o segundo front-end
+
+## 9. O que mudou de lugar no seu código para que a GUI fosse possível?
+
+Mudaram de lugar três coisas que estavam no núcleo ou no `main` do terminal
+sem serem do terminal:
+
+- **A conta do pedido.** O frete fixo de R$ 20, o total, o desconto e a regra
+  de um cupom por campanha estavam espalhados pelas seções 2 e 4 do `main`.
+  Agora são da classe `Pedido`, no núcleo. Se continuassem no `main`, a janela
+  teria de copiá-las.
+- **Os `operator<<` de `Produto`, `Cupom` e `Lista<T>`.** Eles moravam na
+  biblioteca e passaram para `src/terminal/saida.hpp`. Imprimir em `ostream` é
+  apresentação: a janela mostra os mesmos objetos sem stream nenhum. O núcleo
+  ficou só com o texto do domínio (`etiqueta()`, `formatarReais`, `descrever`),
+  que os dois front-ends usam, e o `formatarReais` deixou de usar
+  `ostringstream`.
+- **O "mostrar o que mudou".** Virou o contrato `PainelDoPedido`: o `Pedido`
+  avisa, e cada front-end decide como mostrar.
+
+Também mudaram de pasta os arquivos: o núcleo foi para `include/loja` e
+`src/loja`, e o terminal para `src/terminal`. A saída do terminal depois da
+mudança ficou idêntica, byte a byte, à da v2.0.
+
+## 10. Como se liga e desliga a GUI, e o que acontece com o find_package quando ela está desligada?
+
+A opção é `LOJA_GUI`, ligada por padrão.
+
+| Configuração | Pelo Makefile | Pelo CMake |
+|---|---|---|
+| com GUI (2 executáveis) | `make` | `cmake -S . -B build -DLOJA_GUI=ON && cmake --build build` |
+| sem GUI (sem Qt) | `make sem-gui` (ou `make GUI=OFF verifica`) | `cmake -S . -B build -DLOJA_GUI=OFF && cmake --build build` |
+
+O `find_package(Qt6 ...)`, o `AUTOMOC` e o alvo `loja_gui` estão todos dentro do
+`if(LOJA_GUI)`. Desligada a opção, a linha do `find_package` nunca executa, e o
+configure imprime `LOJA_GUI=OFF: o Qt nao e procurado`. Testei isso escondendo
+o diretório CMake do Qt6 da máquina: `make` com a GUI falhou ("Could not find
+Qt6"), e `make sem-gui` construiu `loja` e `loja_terminal` com `vivos=0`. O
+`build/CMakeCache.txt` dessa configuração tem zero ocorrências de "Qt6".
+
+## 11. O Qt cria widgets com new e você não escreve delete. Isso contradiz o que você aprendeu sobre posse?
+
+Não contradiz. São duas disciplinas de posse, cada uma do seu lado da
+fronteira.
+
+- **No núcleo:** o `Acervo` (`vector<unique_ptr<Produto>>`) é dono dos
+  produtos. O `Pedido` é dono das suas duas listas: o carrinho guarda
+  `const Produto*` só observando, e os cupons ficam por valor. O `Pedido` não
+  é dono do acervo (guarda uma referência) nem do painel (guarda um ponteiro
+  observador).
+- **Na GUI:** a `JanelaCaixa` mora na pilha do `main` da GUI, sem pai. Ela é
+  dona, pela árvore de objetos, de todo widget e layout criado com `this` como
+  pai. Cada `QListWidget` é dona dos seus `QListWidgetItem`. O `new` sem
+  `delete` é entregar a posse ao pai, como o `make_unique` é entregar a posse
+  ao `unique_ptr`.
+- **A fronteira:** a janela guarda um `loja::Pedido&` e não é dona de nada do
+  domínio. A função que põe um item na lista (`etiqueta()` mais `paraQString`)
+  copia o texto, nunca o objeto, e não transfere posse nenhuma. A ordem de
+  declaração no `main` da GUI (acervo, pedido, janela) faz a janela morrer
+  primeiro, e o destrutor dela desliga o aviso (`pedido_.observar(nullptr)`).
+
+## 12. O Qt proíbe duas bases QObject em vez de resolvê-las com herança virtual. Por quê?
+
+Porque um `QObject` é uma identidade, e um objeto da interface tem de ter uma
+só. Um `QObject` carrega nome, **um** pai, a lista de filhos e as conexões. Na
+quebra 3, a `EtiquetaDupla` seria dois nós na árvore de objetos. Ela poderia
+estar pendurada em dois pais, e cada um a destruiria quando morresse: um
+`delete` duplo. Um `connect` em "esta etiqueta" ficaria pendurado num dos dois
+subobjetos, e o sinal emitido pelo outro não chegaria a ninguém. "Quem é o pai
+desta etiqueta" deixaria de ter resposta. A herança virtual juntaria a memória
+num subobjeto só, mas o problema não é de memória: é que a árvore do Qt exige
+que cada nó tenha exatamente um lugar. O compilador mostrou isso além do
+diamante: `QLabel` já é um `QWidget`, então até a base `QWidget` ficou
+duplicada ("direct base 'QWidget' inaccessible ... due to ambiguity"). A
+`JanelaCaixa` escapa disso porque a segunda base, `PainelDoPedido`, não tem
+estado nem identidade (o `contrato.hpp` confere `sizeof == sizeof(void*)`).
+
+## O que o compilador disse (Qt)
+
+Ambiente: Ubuntu 24.04, GCC 13.3, Qt 6.4.2 e CMake 3.28, com `cmake --build build`
+num build limpo. Cada quebra foi feita, construída e desfeita, e nenhuma está
+na tag v3.0. Os caminhos foram encurtados para relativos ao projeto.
+
+### Quebra 1: AUTOMOC desligado
+
+Troquei `AUTOMOC ON` por `AUTOMOC OFF` no `CMakeLists.txt`. A compilação passou
+e o erro veio na **ligação** (`ld`): o `Q_OBJECT` declara os membros da vtable
+da `JanelaCaixa` que só o moc escreveria.
+
+```
+/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o: in function `JanelaCaixa::JanelaCaixa(loja::Pedido&, QWidget*)':
+janela_caixa.cpp:(.text+0xfa): undefined reference to `vtable for JanelaCaixa'
+/usr/bin/ld: janela_caixa.cpp:(.text+0x10f): undefined reference to `vtable for JanelaCaixa'
+/usr/bin/ld: janela_caixa.cpp:(.text+0x128): undefined reference to `vtable for JanelaCaixa'
+/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o: in function `JanelaCaixa::~JanelaCaixa()':
+janela_caixa.cpp:(.text+0x122d): undefined reference to `vtable for JanelaCaixa'
+/usr/bin/ld: janela_caixa.cpp:(.text+0x123f): undefined reference to `vtable for JanelaCaixa'
+/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o:janela_caixa.cpp:(.text+0x1255): more undefined references to `vtable for JanelaCaixa' follow
+collect2: error: ld returned 1 exit status
+```
+
+### Quebra 2: a interface antes de QWidget
+
+Troquei a ordem para `class JanelaCaixa final : public loja::PainelDoPedido, public QWidget`.
+Foram 5 erros, todos no `moc_janela_caixa.cpp` gerado. O primeiro cita a minha
+interface:
+
+```
+In file included from build/loja_gui_autogen/mocs_compilation.cpp:2:
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:56: error: 'staticMetaObject' is not a member of 'loja::PainelDoPedido'
+   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+      |                                                        ^~~~~~~~~~~~~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:73: error: no matching function for call to 'QMetaObject::SuperData::link<<expression error> >()'
+   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+In file included from /usr/include/x86_64-linux-gnu/qt6/QtGui/qwindowdefs.h:8,
+                 from /usr/include/x86_64-linux-gnu/qt6/QtWidgets/qwidget.h:8,
+                 from /usr/include/x86_64-linux-gnu/qt6/QtWidgets/QWidget:1,
+                 from build/loja_gui_autogen/MXUWEOXILK/../../../src/gui/janela_caixa.hpp:5,
+                 from build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:10:
+/usr/include/x86_64-linux-gnu/qt6/QtCore/qobjectdefs.h:391:69: note: candidate: 'template<const QMetaObject& MO> static constexpr QMetaObject::SuperData QMetaObject::SuperData::link()'
+  391 |         template <const QMetaObject &MO> static constexpr SuperData link()
+      |                                                                     ^~~~
+/usr/include/x86_64-linux-gnu/qt6/QtCore/qobjectdefs.h:391:69: note:   template argument deduction/substitution failed:
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:73: error: template argument 1 is invalid
+   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp: In member function 'virtual void* JanelaCaixa::qt_metacast(const char*)':
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:92:34: error: 'qt_metacast' is not a member of 'loja::PainelDoPedido'
+   92 |     return loja::PainelDoPedido::qt_metacast(_clname);
+      |                                  ^~~~~~~~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp: In member function 'virtual int JanelaCaixa::qt_metacall(QMetaObject::Call, int, void**)':
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:97:33: error: 'qt_metacall' is not a member of 'loja::PainelDoPedido'
+   97 |     _id = loja::PainelDoPedido::qt_metacall(_c, _id, _a);
+      |                                 ^~~~~~~~~~~
+```
+
+### Quebra 3: uma classe com duas bases do Qt
+
+Criei `src/gui/etiqueta_dupla.hpp` com `class EtiquetaDupla : public QWidget, public QLabel { Q_OBJECT };`
+e o listei no alvo. São duas mensagens de fontes diferentes:
+
+- **O moc** (`AutoMoc: ... warning`) recusa o modelo: "inherits from two QObject subclasses".
+- **O compilador**, ao compilar o código que o moc gerou, recusa o C++:
+  `'QObject' is an ambiguous base`, além do `QWidget` inacessível por
+  ambiguidade.
+
+```
+AutoMoc: src/gui/etiqueta_dupla.hpp:8:1: warning: Class EtiquetaDupla inherits from two QObject subclasses QWidget and QLabel. This is not supported!
+In file included from build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:10,
+                 from build/loja_gui_autogen/mocs_compilation.cpp:2:
+build/loja_gui_autogen/MXUWEOXILK/../../../src/gui/etiqueta_dupla.hpp:6:7: error: direct base 'QWidget' inaccessible in 'EtiquetaDupla' due to ambiguity [-Werror=inaccessible-base]
+    6 | class EtiquetaDupla : public QWidget, public QLabel {
+      |       ^~~~~~~~~~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual const QMetaObject* EtiquetaDupla::metaObject() const':
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:83:21: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
+   83 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
+      |                     ^~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:83:50: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
+   83 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
+      |                                                  ^~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual void* EtiquetaDupla::qt_metacast(const char*)':
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:93:32: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
+   93 |     return QWidget::qt_metacast(_clname);
+      |            ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual int EtiquetaDupla::qt_metacall(QMetaObject::Call, int, void**)':
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:98:31: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
+   98 |     _id = QWidget::qt_metacall(_c, _id, _a);
+      |           ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~
+cc1plus: all warnings being treated as errors
+```
+
+## Uso de assistente de IA no segundo front-end
+
+**Assistente:** Claude (Anthropic), modelo Claude Opus 5.5, pelo app Claude.
+
+**Para quê:** separar o núcleo do terminal, escrever o `Pedido`, o
+`PainelDoPedido` e a `JanelaCaixa`, montar o bloco condicional do CMake,
+executar as três quebras e redigir um rascunho das respostas 9 a 12, que eu
+revisei.
+
+**Conferido contra os três erros que o enunciado aponta:**
+- Não há `SIGNAL()`/`SLOT()`: os seis `connect` usam ponteiro-para-membro.
+- O `AUTOMOC` está ligado no alvo, dentro do `if(LOJA_GUI)`.
+- Não há `QString` no núcleo: `make nucleo` roda `grep -rn "Q"` em
+  `include/loja` e `src/loja` e não acha nada.
+
+**O que ele errou:** vazou o Qt para o núcleo em texto, que é a variante
+silenciosa do terceiro erro. A mensagem de um `static_assert` do
+`contrato.hpp` dizia "segura com QWidget", e dois comentários do núcleo
+começavam com "Quem". Nada disso quebrava a compilação, mas um grep por `Q`
+no núcleo acusaria tudo. Foi o próprio alvo `make nucleo` que pegou a
+mensagem do contrato. As três ocorrências foram reescritas.

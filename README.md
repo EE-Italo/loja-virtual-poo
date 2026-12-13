@@ -1,6 +1,14 @@
-# Loja Virtual — Trabalho Prático da Unidade II (POO · UFPB · 2026.2)
+# Loja Virtual — POO · UFPB · 2026.2
 
 **Aluno:** Ítalo Mendonça de Souza · **Matrícula:** 20250158718
+
+| Tag | Entrega |
+|---|---|
+| `v1.0` | Unidade II: hierarquia, polimorfismo, posse |
+| `v2.0` | Unidade III: templates, CRTP e tratamento de erros |
+| `v3.0` | Unidade III, exercício final: o segundo front-end (Qt) sobre o mesmo núcleo |
+
+![A janela do caixa](docs/janela.png)
 
 ## O tema
 
@@ -17,16 +25,35 @@ responde à sua maneira. O cliente monta um **carrinho** que só aponta para os
 produtos do acervo, porque quem é dono deles é a loja. O carrinho soma o subtotal
 pelos preços polimórficos, aplica o frete e mostra o total.
 
+## As três partes
+
+| Parte | Onde | O que conhece |
+|---|---|---|
+| núcleo (biblioteca `loja`) | `include/loja/`, `src/loja/` | só C++ padrão: nem Qt, nem terminal, nem stream |
+| terminal (`loja_terminal`) | `src/terminal/` | o núcleo e o `iostream` |
+| GUI (`loja_gui`) | `src/gui/` | o núcleo e o Qt 6 Widgets |
+
+O Pedido do núcleo avisa quem o acompanha pelo contrato `PainelDoPedido`, e as
+duas telas o cumprem: o terminal imprimindo, a janela redesenhando widgets.
+
 ## Como compilar e rodar
 
-Precisa de CMake ≥ 3.16 e de um compilador C++17 (GCC ou Clang).
+Precisa de CMake ≥ 3.16, de um compilador C++17 (GCC ou Clang) e, para a
+janela, do Qt 6 Widgets (Ubuntu/WSL: `sudo apt install qt6-base-dev`; Windows:
+MSYS2 UCRT64 com `mingw-w64-ucrt-x86_64-qt6-base`; macOS: `brew install qt`).
 
 ```sh
-make            # configura e compila (em build/)
-make roda       # compila e executa a demonstração
-make verifica   # portão: compila com -Werror, roda e confere que a última linha é vivos=0
-make limpa      # apaga build/
+make              # configura e compila os DOIS executáveis (LOJA_GUI=ON)
+make roda         # roda o terminal
+make janela       # abre a janela
+make verifica     # portão -Werror; terminal termina em vivos=0; loja_gui existe
+make nucleo       # A1: grep por "Q" no núcleo (tem de dar vazio)
+make sem-gui      # LOJA_GUI=OFF: o Qt não é procurado; só núcleo e terminal
+make GUI=OFF verifica   # o verifica numa máquina sem Qt
+make limpa        # apaga build/
 ```
+
+Sem o Makefile: `cmake -S . -B build -DLOJA_GUI=OFF` (ou `=ON`) e `cmake --build build`.
 
 ## As classes
 
@@ -43,9 +70,13 @@ make limpa      # apaga build/
 | `ErroLoja` | `include/loja/erro_loja.hpp` | raiz das exceções da loja | `public std::runtime_error` (E1) |
 | `CupomRecusado` | `include/loja/cupom_recusado.hpp` | falha de conteúdo: o código não serve; guarda o `MotivoCupom` | `final`, `public ErroLoja` (E1) |
 | `ProdutoIndisponivel` | `include/loja/produto_indisponivel.hpp` | falha de acesso: o código não está no acervo; guarda o código | `final`, `public ErroLoja` (E1) |
+| `Pedido` | `include/loja/pedido.hpp` | o pedido no caixa: carrinho, cupons, frete e total; avisa o painel | sem herança; não copiável |
+| `PainelDoPedido` | `include/loja/painel_do_pedido.hpp` | contrato "acompanha um pedido em andamento" | interface pura, sem dado (C4) |
+| `PainelTerminal` | `src/terminal/painel_terminal.hpp` | cumpre o contrato imprimindo | `final`, `public PainelDoPedido` |
+| `JanelaCaixa` | `src/gui/janela_caixa.hpp` | a janela do caixa (Qt) | `final`, `public QWidget, public PainelDoPedido`, com `Q_OBJECT` (B1, C4) |
 
 O contrato `include/loja/contrato.hpp` reúne os `static_assert` do R14 e é incluído
-pelo `main.cpp`.
+pelo `src/terminal/main.cpp`.
 
 Unidade III: o `Carrinho` virou a `Lista<T>`, os contadores viraram o CRTP, e
 entraram o `Cupom` (com `MotivoCupom` e o par `interpretar_cupom`/`exigir_cupom`)
@@ -112,9 +143,22 @@ padrão na base.
     exigir_cupom("FARDA-80"): lancou CupomRecusado -> cupom recusado: desconto fora do limite (1 a 50 reais) [motivo: desconto fora do limite (1 a 50 reais)]
   E1 - a folha de acesso:
     exigir_produto(999): lancou ProdutoIndisponivel -> produto 999 indisponivel no acervo [codigo: 999]
+
+=== 6. o pedido (o mesmo nucleo que a janela Qt usa) ===
+  adicionarProduto(110) e (111):
+    [painel] pedido com 1 item(ns) e 0 cupom(ns): subtotal R$ 49,90, desconto R$ 0,00, frete R$ 20,00, total R$ 69,90
+    [painel] pedido com 2 item(ns) e 0 cupom(ns): subtotal R$ 109,80, desconto R$ 0,00, frete R$ 20,00, total R$ 129,80
+  adicionarProduto(999):
+    lancou ProdutoIndisponivel -> produto 999 indisponivel no acervo [codigo: 999]
+  aplicarCupom("FARDA-15"):
+    [painel] pedido com 2 item(ns) e 1 cupom(ns): subtotal R$ 109,80, desconto R$ 15,00, frete R$ 20,00, total R$ 114,80
+  aplicarCupom("FARDA-10"):
+    [painel] cupom "FARDA-10" recusado: o pedido ja tem um cupom desta campanha
+  aplicarCupom("BOASVINDAS10"):
+    [painel] cupom "BOASVINDAS10" recusado: falta o '-' entre campanha e valor
 vivos=0
 ```
 
 ## Uso de LLM
 
-Unidade II: [`USO_DE_LLM.md`](USO_DE_LLM.md). Unidade III: no fim do `DECISAO.md`, como o enunciado pede.
+Unidade II: [`USO_DE_LLM.md`](USO_DE_LLM.md). Unidade III (v2.0 e v3.0): no fim do `DECISAO.md`, como os enunciados pedem.
