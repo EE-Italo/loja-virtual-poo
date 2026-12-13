@@ -27,7 +27,7 @@ public:
     double custoPersonalizacao() const override;
 
     // E2 · a farda pode não ter bordado: isso é resposta, não erro.
-    // A quem pergunta: segue em frente com ou sem o texto (farda lisa).
+    // O chamador segue em frente com ou sem o texto (farda lisa).
     const std::optional<std::string>& bordado() const { return bordado_; }
 
 private:
