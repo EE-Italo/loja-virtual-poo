@@ -16,6 +16,8 @@
 #include "loja/uniforme.hpp"
 #include "loja/vale_presente.hpp"
 
+#include "saida.hpp"   // operator<< do terminal
+
 namespace {
 
 int totalVivos() {

@@ -1,7 +1,6 @@
 #ifndef LOJA_LISTA_HPP
 #define LOJA_LISTA_HPP
 
-#include <ostream>
 #include <type_traits>
 #include <vector>
 
@@ -64,20 +63,6 @@ public:
 // os apelidos mantêm o caso comum curto
 using Carrinho = Lista<const Produto*>;
 using ListaDeCupons = Lista<Cupom>;
-
-template <typename T>
-std::ostream& operator<<(std::ostream& os, const Lista<T>& lista) {
-    for (const T& item : lista) {
-        os << "    - ";
-        if constexpr (std::is_pointer_v<T>) {
-            os << *item;
-        } else {
-            os << item;
-        }
-        os << '\n';
-    }
-    return os << "    soma: " << formatarReais(lista.soma()) << '\n';
-}
 
 }  // namespace loja
 

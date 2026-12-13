@@ -2,7 +2,6 @@
 
 #include <array>
 #include <charconv>
-#include <ostream>
 #include <utility>
 
 #include "loja/cupom_recusado.hpp"
@@ -18,8 +17,8 @@ constexpr int descontoMaximo = 50;   // teto da loja por cupom
 
 Cupom::Cupom(std::string campanha, double valor) : campanha_(std::move(campanha)), valor_(valor) {}
 
-std::ostream& operator<<(std::ostream& os, const Cupom& c) {
-    return os << "cupom " << c.campanha() << " (-" << formatarReais(c.valor()) << ")";
+std::string Cupom::etiqueta() const {
+    return "cupom " + campanha_ + " (-" + formatarReais(valor_) + ")";
 }
 
 std::variant<Cupom, MotivoCupom> interpretar_cupom(std::string_view codigo) {

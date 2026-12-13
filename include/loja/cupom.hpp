@@ -1,7 +1,6 @@
 #ifndef LOJA_CUPOM_HPP
 #define LOJA_CUPOM_HPP
 
-#include <iosfwd>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -22,6 +21,9 @@ public:
     const std::string& campanha() const { return campanha_; }
     double valor() const { return valor_; }
 
+    // texto do domínio: "cupom FARDA (-R$ 15,00)", o mesmo nos dois front-ends
+    std::string etiqueta() const;
+
 private:
     Cupom(std::string campanha, double valor);
     friend std::variant<Cupom, MotivoCupom> interpretar_cupom(std::string_view codigo);
@@ -29,8 +31,6 @@ private:
     std::string campanha_;
     double valor_;
 };
-
-std::ostream& operator<<(std::ostream& os, const Cupom& c);
 
 // E3/E4 · o par de promessas sobre a MESMA validação do código digitado.
 

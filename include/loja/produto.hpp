@@ -1,7 +1,6 @@
 #ifndef LOJA_PRODUTO_HPP
 #define LOJA_PRODUTO_HPP
 
-#include <iosfwd>
 #include <string>
 
 namespace loja {
@@ -39,10 +38,7 @@ private:
     double precoBase_;
 };
 
-// R12: livre, porque o operando da esquerda é o ostream
-std::ostream& operator<<(std::ostream& os, const Produto& p);
-
-// utilitário: 49.9 -> "R$ 49,90"
+// utilitário: 49.9 -> "R$ 49,90" (texto do domínio, usado pelos dois front-ends)
 std::string formatarReais(double valor);
 
 }  // namespace loja

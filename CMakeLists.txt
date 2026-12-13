@@ -14,19 +14,19 @@ set(PORTAO
 
 # As classes do domínio, numa biblioteca
 add_library(loja
-    src/produto.cpp
-    src/roupa.cpp
-    src/uniforme.cpp
-    src/vale_presente.cpp
-    src/cupom.cpp
-    src/motivo_cupom.cpp
-    src/erros.cpp
-    src/acervo.cpp
+    src/loja/produto.cpp
+    src/loja/roupa.cpp
+    src/loja/uniforme.cpp
+    src/loja/vale_presente.cpp
+    src/loja/cupom.cpp
+    src/loja/motivo_cupom.cpp
+    src/loja/erros.cpp
+    src/loja/acervo.cpp
 )
 target_include_directories(loja PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_options(loja PRIVATE ${PORTAO})
 
 # O programa de demonstração, que liga na biblioteca
-add_executable(demo src/main.cpp)
+add_executable(demo src/terminal/main.cpp)
 target_link_libraries(demo PRIVATE loja)
 target_compile_options(demo PRIVATE ${PORTAO})

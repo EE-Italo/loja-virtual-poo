@@ -1,8 +1,6 @@
 #include "loja/produto.hpp"
 
-#include <iomanip>
-#include <ostream>
-#include <sstream>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -21,19 +19,15 @@ std::string Produto::etiqueta() const {
            formatarReais(preco()) + " | " + entrega();
 }
 
-std::ostream& operator<<(std::ostream& os, const Produto& p) {
-    return os << p.etiqueta();
-}
-
 std::string formatarReais(double valor) {
-    std::ostringstream ss;
-    ss << std::fixed << std::setprecision(2) << valor;
-    std::string s = ss.str();
-    const auto ponto = s.find('.');
-    if (ponto != std::string::npos) {
-        s[ponto] = ',';
+    // em centavos inteiros: nada de stream no núcleo, e nada de 0,1 + 0,2
+    const long long centavos = std::llround(std::fabs(valor) * 100.0);
+    std::string reais = std::to_string(centavos / 100);
+    std::string resto = std::to_string(centavos % 100);
+    if (resto.size() < 2) {
+        resto.insert(0, "0");
     }
-    return "R$ " + s;
+    return std::string(valor < 0.0 ? "-" : "") + "R$ " + reais + "," + resto;
 }
 
 }  // namespace loja
