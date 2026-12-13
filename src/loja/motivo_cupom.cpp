@@ -16,6 +16,8 @@ std::string_view descrever(MotivoCupom motivo) {
             return "valor do desconto nao e numero";
         case MotivoCupom::ValorForaDoLimite:
             return "desconto fora do limite (1 a 50 reais)";
+        case MotivoCupom::CampanhaJaAplicada:
+            return "o pedido ja tem um cupom desta campanha";
     }
     return "motivo invalido";   // só alcançado com um valor fora do enum
 }

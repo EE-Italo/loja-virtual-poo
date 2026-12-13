@@ -22,6 +22,7 @@ add_library(loja
     src/loja/motivo_cupom.cpp
     src/loja/erros.cpp
     src/loja/acervo.cpp
+    src/loja/pedido.cpp
 )
 target_include_directories(loja PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_options(loja PRIVATE ${PORTAO})

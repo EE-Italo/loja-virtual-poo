@@ -10,12 +10,14 @@
 #include "loja/cupom.hpp"
 #include "loja/cupom_recusado.hpp"
 #include "loja/lista.hpp"
+#include "loja/pedido.hpp"
 #include "loja/produto.hpp"
 #include "loja/produto_indisponivel.hpp"
 #include "loja/roupa.hpp"
 #include "loja/uniforme.hpp"
 #include "loja/vale_presente.hpp"
 
+#include "painel_terminal.hpp"
 #include "saida.hpp"   // operator<< do terminal
 
 namespace {
@@ -175,6 +177,39 @@ int main() {
             std::cout << "    exigir_produto(999): lancou ProdutoIndisponivel -> " << e.what()
                       << " [codigo: " << e.codigo() << "]\n";
         }
+    }
+
+    {
+        // ---------------------------------------------------------------
+        std::cout << "\n=== 6. o pedido (o mesmo nucleo que a janela Qt usa) ===\n";
+
+        loja::Acervo acervo;
+        acervo.push_back(std::make_unique<loja::Roupa>("Camiseta basica", 49.90, "M"));
+        acervo.push_back(std::make_unique<loja::Uniforme>("Farda escolar", 59.90));
+        const int camiseta = acervo[0]->codigo();
+        const int farda = acervo[1]->codigo();
+
+        loja::Pedido pedido(acervo, 20.00);
+        PainelTerminal painel;          // declarado depois do pedido: morre antes dele
+        pedido.observar(&painel);
+
+        std::cout << "  adicionarProduto(" << camiseta << ") e (" << farda << "):\n";
+        pedido.adicionarProduto(camiseta);
+        pedido.adicionarProduto(farda);
+
+        std::cout << "  adicionarProduto(999):\n";
+        try {
+            pedido.adicionarProduto(999);
+        } catch (const loja::ProdutoIndisponivel& e) {
+            std::cout << "    lancou ProdutoIndisponivel -> " << e.what() << " [codigo: " << e.codigo()
+                      << "]\n";
+        }
+
+        for (std::string_view codigo : {"FARDA-15", "FARDA-10", "BOASVINDAS10"}) {
+            std::cout << "  aplicarCupom(\"" << codigo << "\"):\n";
+            pedido.aplicarCupom(codigo);
+        }
+        pedido.observar(nullptr);
     }
 
     std::cout << "vivos=" << totalVivos() << '\n';

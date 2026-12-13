@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "loja/lista.hpp"
+#include "loja/painel_do_pedido.hpp"
+#include "loja/pedido.hpp"
 #include "loja/contador_de_instancias.hpp"
 #include "loja/personalizavel.hpp"
 #include "loja/produto.hpp"
@@ -86,5 +88,18 @@ static_assert(!std::is_base_of_v<loja::ContadorDeInstancias<loja::Produto>, loja
 // a base do CRTP não é polimórfica: não paga vtable nem destrutor virtual
 static_assert(!std::is_polymorphic_v<loja::ContadorDeInstancias<loja::Roupa>>,
               "ContadorDeInstancias nao pode ter funcao virtual: ninguem o usa por ponteiro");
+
+// ---------------- Unidade III, o segundo front-end ----------------
+
+// C4 — o contrato que as duas telas cumprem é uma interface pura, sem estado
+static_assert(std::is_abstract_v<loja::PainelDoPedido> &&
+                  std::has_virtual_destructor_v<loja::PainelDoPedido>,
+              "PainelDoPedido deve ser interface: abstrata e com destrutor virtual");
+static_assert(sizeof(loja::PainelDoPedido) == sizeof(void*),
+              "PainelDoPedido nao pode ter dado: so a vtable (heranca multipla segura com QWidget)");
+
+// um pedido em andamento é um só no caixa: não se copia
+static_assert(!std::is_copy_constructible_v<loja::Pedido> && !std::is_copy_assignable_v<loja::Pedido>,
+              "Pedido nao pode ser copiado: duas copias seriam dois carrinhos para um cliente");
 
 #endif

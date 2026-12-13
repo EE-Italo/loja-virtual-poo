@@ -13,6 +13,7 @@ enum class MotivoCupom {
     CampanhaDesconhecida,   // a loja não tem essa campanha
     ValorNaoNumerico,       // depois do '-' não vem um número
     ValorForaDoLimite,      // desconto zero ou acima do teto da loja
+    CampanhaJaAplicada,     // o pedido já tem um cupom desta campanha
 };
 
 // literais: não aloca, e o switch cobre todos os valores (sem default)
