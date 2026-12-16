@@ -284,9 +284,10 @@ estado nem identidade (o `contrato.hpp` confere `sizeof == sizeof(void*)`).
 
 ## O que o compilador disse (Qt)
 
-Ambiente: Ubuntu 24.04, GCC 13.3, Qt 6.4.2 e CMake 3.28, com `cmake --build build`
-num build limpo. Cada quebra foi feita, construída e desfeita, e nenhuma está
-na tag v3.0. Os caminhos foram encurtados para relativos ao projeto.
+Ambiente: Windows, MSYS2 UCRT64, GCC 16.2.0, Qt 6.12.1 e CMake com Ninja,
+com `cmake --build build` num build limpo. Cada quebra foi feita, construída
+e desfeita, e nenhuma está na tag v3.0. Os caminhos foram encurtados para
+relativos ao projeto.
 
 ### Quebra 1: AUTOMOC desligado
 
@@ -295,15 +296,10 @@ e o erro veio na **ligação** (`ld`): o `Q_OBJECT` declara os membros da vtable
 da `JanelaCaixa` que só o moc escreveria.
 
 ```
-/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o: in function `JanelaCaixa::JanelaCaixa(loja::Pedido&, QWidget*)':
-janela_caixa.cpp:(.text+0xfa): undefined reference to `vtable for JanelaCaixa'
-/usr/bin/ld: janela_caixa.cpp:(.text+0x10f): undefined reference to `vtable for JanelaCaixa'
-/usr/bin/ld: janela_caixa.cpp:(.text+0x128): undefined reference to `vtable for JanelaCaixa'
-/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o: in function `JanelaCaixa::~JanelaCaixa()':
-janela_caixa.cpp:(.text+0x122d): undefined reference to `vtable for JanelaCaixa'
-/usr/bin/ld: janela_caixa.cpp:(.text+0x123f): undefined reference to `vtable for JanelaCaixa'
-/usr/bin/ld: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.o:janela_caixa.cpp:(.text+0x1255): more undefined references to `vtable for JanelaCaixa' follow
-collect2: error: ld returned 1 exit status
+FAILED: [code=1] loja_gui.exe
+C:/msys64/ucrt64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: CMakeFiles/loja_gui.dir/src/gui/janela_caixa.cpp.obj:janela_caixa.cpp:(.rdata$.refptr._ZTV11JanelaCaixa[.refptr._ZTV11JanelaCaixa]+0x0): undefined reference to `vtable for JanelaCaixa'
+collect2.exe: error: ld returned 1 exit status
+ninja: build stopped: subcommand failed.
 ```
 
 ### Quebra 2: a interface antes de QWidget
@@ -313,33 +309,38 @@ Foram 5 erros, todos no `moc_janela_caixa.cpp` gerado. O primeiro cita a minha
 interface:
 
 ```
+FAILED: [code=1] CMakeFiles/loja_gui.dir/loja_gui_autogen/mocs_compilation.cpp.obj
 In file included from build/loja_gui_autogen/mocs_compilation.cpp:2:
-build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:56: error: 'staticMetaObject' is not a member of 'loja::PainelDoPedido'
-   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:54:56: error: 'staticMetaObject' is not a member of 'loja::PainelDoPedido'
+   54 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
       |                                                        ^~~~~~~~~~~~~~~~
-build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:73: error: no matching function for call to 'QMetaObject::SuperData::link<<expression error> >()'
-   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:54:73: error: no matching function for call to 'QMetaObject::SuperData::link<<expression error> >()'
+   54 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
       |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
-In file included from /usr/include/x86_64-linux-gnu/qt6/QtGui/qwindowdefs.h:8,
-                 from /usr/include/x86_64-linux-gnu/qt6/QtWidgets/qwidget.h:8,
-                 from /usr/include/x86_64-linux-gnu/qt6/QtWidgets/QWidget:1,
-                 from build/loja_gui_autogen/MXUWEOXILK/../../../src/gui/janela_caixa.hpp:5,
-                 from build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:10:
-/usr/include/x86_64-linux-gnu/qt6/QtCore/qobjectdefs.h:391:69: note: candidate: 'template<const QMetaObject& MO> static constexpr QMetaObject::SuperData QMetaObject::SuperData::link()'
-  391 |         template <const QMetaObject &MO> static constexpr SuperData link()
-      |                                                                     ^~~~
-/usr/include/x86_64-linux-gnu/qt6/QtCore/qobjectdefs.h:391:69: note:   template argument deduction/substitution failed:
-build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:60:73: error: template argument 1 is invalid
-   60 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
-      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+  • there is 1 candidate
+In file included from C:/msys64/ucrt64/include/qt6/QtGui/qwindowdefs.h:9,
+                 from C:/msys64/ucrt64/include/qt6/QtWidgets/qwidget.h:9,
+                 from C:/msys64/ucrt64/include/qt6/QtWidgets/QWidget:1,
+                 from src/gui/janela_caixa.hpp:5,
+                 from build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:9:
+    • candidate 1: 'template<const QMetaObject& MO> static constexpr QMetaObject::SuperData QMetaObject::SuperData::link()'
+      C:/msys64/ucrt64/include/qt6/QtCore/qobjectdefs.h:603:69:
+        603 |         template <const QMetaObject &MO> static constexpr SuperData link()
+            |                                                                     ^~~~
+      • template argument deduction/substitution failed:
+        • error: template argument 1 is invalid
+          build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:54:73:
+             54 |     QMetaObject::SuperData::link<loja::PainelDoPedido::staticMetaObject>(),
+                |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
 build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp: In member function 'virtual void* JanelaCaixa::qt_metacast(const char*)':
-build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:92:34: error: 'qt_metacast' is not a member of 'loja::PainelDoPedido'
-   92 |     return loja::PainelDoPedido::qt_metacast(_clname);
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:84:34: error: 'qt_metacast' is not a member of 'loja::PainelDoPedido'
+   84 |     return loja::PainelDoPedido::qt_metacast(_clname);
       |                                  ^~~~~~~~~~~
 build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp: In member function 'virtual int JanelaCaixa::qt_metacall(QMetaObject::Call, int, void**)':
-build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:97:33: error: 'qt_metacall' is not a member of 'loja::PainelDoPedido'
-   97 |     _id = loja::PainelDoPedido::qt_metacall(_c, _id, _a);
+build/loja_gui_autogen/MXUWEOXILK/moc_janela_caixa.cpp:89:33: error: 'qt_metacall' is not a member of 'loja::PainelDoPedido'
+   89 |     _id = loja::PainelDoPedido::qt_metacall(_c, _id, _a);
       |                                 ^~~~~~~~~~~
+ninja: build stopped: subcommand failed.
 ```
 
 ### Quebra 3: uma classe com duas bases do Qt
@@ -353,28 +354,34 @@ e o listei no alvo. São duas mensagens de fontes diferentes:
   ambiguidade.
 
 ```
-AutoMoc: src/gui/etiqueta_dupla.hpp:8:1: warning: Class EtiquetaDupla inherits from two QObject subclasses QWidget and QLabel. This is not supported!
-In file included from build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:10,
+AutoMoc: src/gui/etiqueta_dupla.hpp:7:1: warning: Class EtiquetaDupla inherits from two QObject subclasses QWidget and QLabel. This is not supported!
+FAILED: [code=1] CMakeFiles/loja_gui.dir/loja_gui_autogen/mocs_compilation.cpp.obj
+In file included from build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:9,
                  from build/loja_gui_autogen/mocs_compilation.cpp:2:
-build/loja_gui_autogen/MXUWEOXILK/../../../src/gui/etiqueta_dupla.hpp:6:7: error: direct base 'QWidget' inaccessible in 'EtiquetaDupla' due to ambiguity [-Werror=inaccessible-base]
-    6 | class EtiquetaDupla : public QWidget, public QLabel {
+src/gui/etiqueta_dupla.hpp:5:7: error: direct base 'QWidget' inaccessible in 'EtiquetaDupla' due to ambiguity [-Werror=inaccessible-base]
+    5 | class EtiquetaDupla : public QWidget, public QLabel {
       |       ^~~~~~~~~~~~~
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In static member function 'static void EtiquetaDupla::qt_static_metacall(QObject*, QMetaObject::Call, int, void**)':
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:66:47: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
+   66 |     auto *_t = static_cast<EtiquetaDupla *>(_o);
+      |                                               ^
 build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual const QMetaObject* EtiquetaDupla::metaObject() const':
-build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:83:21: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
-   83 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:75:21: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
+   75 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
       |                     ^~~~~
-build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:83:50: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
-   83 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:75:50: error: 'QObject' is an ambiguous base of 'EtiquetaDupla'
+   75 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
       |                                                  ^~~~~
 build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual void* EtiquetaDupla::qt_metacast(const char*)':
-build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:93:32: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
-   93 |     return QWidget::qt_metacast(_clname);
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:85:32: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
+   85 |     return QWidget::qt_metacast(_clname);
       |            ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~
 build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp: In member function 'virtual int EtiquetaDupla::qt_metacall(QMetaObject::Call, int, void**)':
-build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:98:31: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
-   98 |     _id = QWidget::qt_metacall(_c, _id, _a);
+build/loja_gui_autogen/MXUWEOXILK/moc_etiqueta_dupla.cpp:90:31: error: 'QWidget' is an ambiguous base of 'EtiquetaDupla'
+   90 |     _id = QWidget::qt_metacall(_c, _id, _a);
       |           ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~
-cc1plus: all warnings being treated as errors
+cc1plus.exe: all warnings being treated as errors
+ninja: build stopped: subcommand failed.
 ```
 
 ## Uso de assistente de IA no segundo front-end
@@ -382,9 +389,10 @@ cc1plus: all warnings being treated as errors
 **Assistente:** Claude (Anthropic), modelo Claude Opus 5.5, pelo app Claude.
 
 **Para quê:** separar o núcleo do terminal, escrever o `Pedido`, o
-`PainelDoPedido` e a `JanelaCaixa`, montar o bloco condicional do CMake,
-executar as três quebras e redigir um rascunho das respostas 9 a 12, que eu
-revisei.
+`PainelDoPedido` e a `JanelaCaixa`, montar o bloco condicional do CMake
+e redigir um rascunho das respostas 9 a 12, que eu revisei. As três
+quebras eu executei no meu PC, e as mensagens da seção "O que o
+compilador disse (Qt)" são as do meu terminal.
 
 **Conferido contra os três erros que o enunciado aponta:**
 - Não há `SIGNAL()`/`SLOT()`: os seis `connect` usam ponteiro-para-membro.
